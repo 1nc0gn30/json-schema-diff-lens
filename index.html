@@ -1,0 +1,3015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breaking API Diff Lens — Client-Side JSON Schema Compatibility Checker</title>
+  <meta name="description" content="Zero server upload. Paste two JSON Schema objects to flag strictly breaking API changes — removed properties, narrowed enums, type shifts, and tightened constraints." />
+  <meta name="author" content="Neal Frazier Tech (@1nc0gn30)" />
+  <link rel="canonical" href="https://1nc0gn30.github.io/json-schema-diff-lens/" />
+
+  <!-- OpenGraph / Twitter -->
+  <meta property="og:title" content="Breaking API Diff Lens — JSON Schema Compatibility Checker" />
+  <meta property="og:description" content="Zero server upload — separates safe additive JSON Schema edits from red-alert consumer breakers cleanly in your browser." />
+  <meta property="og:url" content="https://1nc0gn30.github.io/json-schema-diff-lens/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://1nc0gn30.github.io/json-schema-diff-lens/og-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@1nc0gn30" />
+  <meta name="twitter:creator" content="@1nc0gn30" />
+  <meta name="twitter:title" content="Breaking API Diff Lens — JSON Schema Compatibility Checker" />
+  <meta name="twitter:description" content="Zero server upload — separates safe additive JSON Schema edits from red-alert consumer breakers cleanly." />
+  <meta name="twitter:image" content="https://1nc0gn30.github.io/json-schema-diff-lens/og-preview.png" />
+
+  <!-- Distinctive Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Schema.org JSON-LD @graph -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Breaking API Diff Lens",
+        "url": "https://1nc0gn30.github.io/json-schema-diff-lens/",
+        "description": "Zero server upload JSON Schema diff engine that separates safe additive edits from red-alert breaking API changes directly in the browser.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any (Web Browser)",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "creator": {
+          "@type": "Person",
+          "name": "Neal Frazier",
+          "alternateName": "Neal Frazier Tech",
+          "url": "https://www.nealfrazier.tech/autopilot-100"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Are my JSON Schemas uploaded to any server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Breaking API Diff Lens executes 100% client-side in your browser. Zero payloads, schemas, or diff reports leave your device."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What counts as a breaking JSON Schema change?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Removed properties, narrowed enum sets, type shifts or removed nullable types, newly required fields (in Request/Strict modes), required fields made optional (in Response/Strict modes), and tightened numeric, string, array, or additionalProperties constraints."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Breaking API Diff Lens free to use?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Every diff mode, preset, JSONPath filter, and Markdown/JSON export is completely free and unlocked with zero paywalls. Optional support is available via Buy Us a Coffee."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg-void: #090b0f;
+      --bg-panel: #10141b;
+      --bg-panel-alt: #151a23;
+      --bg-input: #0b0e14;
+      --border-hairline: #212936;
+      --border-strong: #313d50;
+      --ink-primary: #f2f5f9;
+      --ink-secondary: #a7b3c6;
+      --ink-muted: #6e7d94;
+
+      --sev-breaking: #ff4545;
+      --sev-breaking-bg: rgba(255, 69, 69, 0.12);
+      --sev-breaking-border: rgba(255, 69, 69, 0.38);
+
+      --sev-caution: #f5a524;
+      --sev-caution-bg: rgba(245, 165, 36, 0.12);
+      --sev-caution-border: rgba(245, 165, 36, 0.38);
+
+      --sev-additive: #18c964;
+      --sev-additive-bg: rgba(24, 201, 100, 0.11);
+      --sev-additive-border: rgba(24, 201, 100, 0.34);
+
+      --sev-meta: #5ea0ef;
+      --sev-meta-bg: rgba(94, 160, 239, 0.12);
+      --sev-meta-border: rgba(94, 160, 239, 0.34);
+
+      --accent-beam: #ff5b5b;
+      --font-display: 'Syne', system-ui, sans-serif;
+      --font-sans: 'Space Grotesk', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-panel: 0 18px 44px -26px rgba(0, 0, 0, 0.85);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-void);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(ellipse 70% 42% at 50% -12%, rgba(255, 69, 69, 0.10), transparent 68%),
+        radial-gradient(ellipse 50% 34% at 88% 8%, rgba(94, 160, 239, 0.06), transparent 60%),
+        radial-gradient(rgba(167, 179, 198, 0.09) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 11, 15, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding: 8px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #171d27, #0e1218);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 0 0 1px rgba(255, 69, 69, 0.14);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 11px;
+      height: 36px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--sev-additive);
+      background: var(--sev-additive-bg);
+      border: 1px solid var(--sev-additive-border);
+      white-space: nowrap;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sev-additive);
+      box-shadow: 0 0 10px var(--sev-additive);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel-alt);
+      color: var(--ink-primary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      border-color: #4a5a75;
+      background: #1b222e;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--sev-meta);
+      outline-offset: 2px;
+    }
+
+    .btn-coffee {
+      min-height: 40px;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      background: rgba(245, 165, 36, 0.1);
+      border-color: rgba(245, 165, 36, 0.42);
+      color: #ffd485;
+    }
+
+    .btn-coffee:hover {
+      background: rgba(245, 165, 36, 0.18);
+      border-color: rgba(245, 165, 36, 0.65);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #d93636, #b82525);
+      border-color: rgba(255, 110, 110, 0.55);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #ec4040, #c82c2c);
+      border-color: rgba(255, 140, 140, 0.72);
+    }
+
+    .btn-sm {
+      min-height: 44px;
+      padding: 0 11px;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+    }
+
+    /* Hero Masthead */
+    .hero {
+      padding: 26px 0 18px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: end;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      margin-bottom: 10px;
+    }
+
+    .tag-chip {
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--ink-primary);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(1.85rem, 4.4vw, 3.05rem);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      max-width: 19ch;
+    }
+
+    .hero h1 .accent {
+      color: var(--sev-breaking);
+    }
+
+    .hero-lead {
+      margin: 10px 0 0;
+      color: var(--ink-secondary);
+      font-size: 1rem;
+      line-height: 1.5;
+      max-width: 64ch;
+    }
+
+    /* Controls Bar */
+    .control-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-panel);
+      margin-bottom: 16px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .mode-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      background: #1c2432;
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preset-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .preset-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--ink-secondary);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+    }
+
+    .preset-btn:hover,
+    .preset-btn.active {
+      border-color: var(--border-strong);
+      background: #171e2a;
+      color: var(--ink-primary);
+    }
+
+    /* Editors Grid */
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .editor-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .editor-card.has-error {
+      border-color: var(--sev-breaking);
+    }
+
+    .editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-panel-alt);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .editor-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .version-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-base {
+      background: rgba(94, 160, 239, 0.14);
+      border: 1px solid rgba(94, 160, 239, 0.35);
+      color: #9ec5ff;
+    }
+
+    .badge-cand {
+      background: rgba(255, 69, 69, 0.14);
+      border: 1px solid rgba(255, 69, 69, 0.35);
+      color: #ff9c9c;
+    }
+
+    .editor-label {
+      font-weight: 700;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .editor-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 130ms ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .schema-textarea {
+      width: 100%;
+      min-height: 290px;
+      resize: vertical;
+      padding: 14px;
+      border: 0;
+      background: var(--bg-input);
+      color: #e4eaf3;
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      line-height: 1.58;
+      tab-size: 2;
+      outline: none;
+    }
+
+    .schema-textarea:focus {
+      box-shadow: inset 0 0 0 2px rgba(94, 160, 239, 0.35);
+    }
+
+    .editor-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid var(--border-hairline);
+      background: #0d1117;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+
+    .parse-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .parse-status.ok {
+      color: var(--sev-additive);
+    }
+
+    .parse-status.err {
+      color: var(--sev-breaking);
+    }
+
+    .center-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .action-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Verdict Dashboard */
+    .verdict-card {
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-panel);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .verdict-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: var(--sev-additive);
+    }
+
+    .verdict-card.verdict-major::before {
+      background: var(--sev-breaking);
+    }
+
+    .verdict-card.verdict-caution::before {
+      background: var(--sev-caution);
+    }
+
+    .verdict-card.verdict-minor::before {
+      background: var(--sev-additive);
+    }
+
+    .verdict-card.verdict-none::before {
+      background: var(--sev-meta);
+    }
+
+    .verdict-top {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .verdict-headline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .semver-badge {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 5px 10px;
+      border-radius: 5px;
+      text-transform: uppercase;
+    }
+
+    .semver-major {
+      color: #ffd0d0;
+      background: var(--sev-breaking-bg);
+      border: 1px solid var(--sev-breaking-border);
+    }
+
+    .semver-caution {
+      color: #ffe2a8;
+      background: var(--sev-caution-bg);
+      border: 1px solid var(--sev-caution-border);
+    }
+
+    .semver-minor {
+      color: #b7f6cf;
+      background: var(--sev-additive-bg);
+      border: 1px solid var(--sev-additive-border);
+    }
+
+    .semver-patch,
+    .semver-none {
+      color: #c3ddff;
+      background: var(--sev-meta-bg);
+      border: 1px solid var(--sev-meta-border);
+    }
+
+    .verdict-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .verdict-sub {
+      margin: 4px 0 0;
+      color: var(--ink-secondary);
+      font-size: 0.9rem;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .val-breaking { color: var(--sev-breaking); }
+    .val-caution { color: var(--sev-caution); }
+    .val-additive { color: var(--sev-additive); }
+    .val-meta { color: var(--sev-meta); }
+
+    .meter-wrap {
+      margin-top: 14px;
+    }
+
+    .meter-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #0a0d12;
+      border: 1px solid var(--border-hairline);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .meter-seg {
+      height: 100%;
+      transition: width 260ms ease;
+    }
+
+    .seg-breaking { background: var(--sev-breaking); }
+    .seg-caution { background: var(--sev-caution); }
+    .seg-additive { background: var(--sev-additive); }
+    .seg-meta { background: var(--sev-meta); }
+
+    /* Diff Results Section */
+    .results-panel {
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .results-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      background: var(--bg-panel-alt);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-pill {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-input);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 130ms ease;
+    }
+
+    .filter-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      color: var(--ink-primary);
+      border-color: var(--border-strong);
+      background: #1d2635;
+    }
+
+    .filter-pill[data-filter="breaking"][aria-pressed="true"] {
+      border-color: var(--sev-breaking-border);
+      background: var(--sev-breaking-bg);
+      color: #ffcccc;
+    }
+
+    .filter-pill[data-filter="caution"][aria-pressed="true"] {
+      border-color: var(--sev-caution-border);
+      background: var(--sev-caution-bg);
+      color: #ffe3ad;
+    }
+
+    .filter-pill[data-filter="additive"][aria-pressed="true"] {
+      border-color: var(--sev-additive-border);
+      background: var(--sev-additive-bg);
+      color: #bbf7d3;
+    }
+
+    .filter-pill[data-filter="meta"][aria-pressed="true"] {
+      border-color: var(--sev-meta-border);
+      background: var(--sev-meta-bg);
+      color: #c5dfff;
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1 1 220px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .search-input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .diff-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .diff-item {
+      padding: 15px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: background-color 120ms ease;
+    }
+
+    .diff-item:last-child {
+      border-bottom: 0;
+    }
+
+    .diff-item:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .diff-item-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .diff-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .sev-chip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+
+    .sev-chip.breaking {
+      color: #ffd1d1;
+      background: var(--sev-breaking-bg);
+      border-color: var(--sev-breaking-border);
+    }
+
+    .sev-chip.caution {
+      color: #ffe3ae;
+      background: var(--sev-caution-bg);
+      border-color: var(--sev-caution-border);
+    }
+
+    .sev-chip.additive {
+      color: #bdf7d3;
+      background: var(--sev-additive-bg);
+      border-color: var(--sev-additive-border);
+    }
+
+    .sev-chip.meta {
+      color: #c7e0ff;
+      background: var(--sev-meta-bg);
+      border-color: var(--sev-meta-border);
+    }
+
+    .rule-code {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      background: var(--bg-input);
+      border: 1px solid var(--border-hairline);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .path-btn {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #e8eef7;
+      background: #141a24;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 6px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      word-break: break-all;
+      text-align: left;
+    }
+
+    .path-btn:hover {
+      border-color: var(--sev-meta);
+      color: #fff;
+    }
+
+    .diff-summary {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .diff-impact {
+      margin: 0;
+      font-size: 0.83rem;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .diff-values {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .val-box {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .val-box-before {
+      background: rgba(255, 69, 69, 0.08);
+      border: 1px solid rgba(255, 69, 69, 0.25);
+      color: #ffb8b8;
+    }
+
+    .val-box-after {
+      background: rgba(24, 201, 100, 0.08);
+      border: 1px solid rgba(24, 201, 100, 0.25);
+      color: #b4f5cd;
+    }
+
+    .val-tag {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      opacity: 0.8;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--ink-secondary);
+    }
+
+    .empty-state strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      color: var(--ink-primary);
+      margin-bottom: 6px;
+    }
+
+    /* Reference / FAQ Section */
+    .reference-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 30px;
+    }
+
+    .ref-card {
+      border-radius: var(--radius-lg);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      padding: 18px;
+    }
+
+    .ref-card h2 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      margin: 0 0 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    .ref-table th,
+    .ref-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border-hairline);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .ref-table th {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .ref-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    details.faq-item {
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 10px 0;
+    }
+
+    details.faq-item:last-child {
+      border-bottom: 0;
+    }
+
+    details.faq-item summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      color: var(--ink-primary);
+    }
+
+    details.faq-item p {
+      margin: 6px 0 2px;
+      color: var(--ink-secondary);
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border-hairline);
+      background: #07090d;
+      padding: 22px 0 32px;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .footer-brand {
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .footer-links a {
+      color: var(--ink-secondary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--border-strong);
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink-primary);
+      text-decoration-color: var(--ink-primary);
+    }
+
+    .sol-row {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+
+    .sol-copy-btn {
+      background: transparent;
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-secondary);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      cursor: pointer;
+      margin-left: 6px;
+    }
+
+    .sol-copy-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      background: #171e2a;
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--sev-additive);
+      border-radius: var(--radius-sm);
+      padding: 11px 15px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      max-width: calc(100vw - 40px);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.err {
+      border-left-color: var(--sev-breaking);
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 560px) {
+      .privacy-pill {
+        display: none;
+      }
+      .shell {
+        padding: 0 12px;
+      }
+      .brand-sub {
+        display: none;
+      }
+    }
+
+    @media (min-width: 720px) {
+      .metrics-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .diff-values {
+        grid-template-columns: 1fr 1fr;
+      }
+      .results-toolbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .footer-inner {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    @media (min-width: 960px) {
+      .shell {
+        padding: 0 24px;
+      }
+      .editor-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .schema-textarea {
+        min-height: 360px;
+      }
+      .reference-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-label="Breaking API Diff Lens split-aperture emblem">
+            <title>Breaking API Diff Lens emblem</title>
+            <circle cx="9.5" cy="12" r="6.5" stroke="#5EA0EF" stroke-width="1.8" />
+            <circle cx="14.5" cy="12" r="6.5" stroke="#FF4545" stroke-width="1.8" />
+            <path d="M12 6.2L10.9 10.6L13.1 12.2L12 17.8" stroke="#F2F5F9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Breaking API Diff Lens</span>
+          <span class="brand-sub">#091 • JSON Schema Compatibility Engine</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="privacy-pill" title="All parsing and diffing happens locally in your browser">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Zero Server Upload
+        </span>
+        <a class="btn btn-coffee" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer" aria-label="Buy Us a Coffee on Stripe">
+          <span aria-hidden="true">&#9749;</span>
+          <span>Buy Us a Coffee</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div>
+        <div class="hero-eyebrow">
+          <span class="tag-chip">Draft-07 / 2019-09 / 2020-12</span>
+          <span class="tag-chip">Local $ref Resolution</span>
+          <span>Day 28 • Autopilot 100</span>
+        </div>
+        <h1 id="hero-heading">Flag <span class="accent">breaking</span> schema changes before consumers crash.</h1>
+        <p class="hero-lead">
+          Paste two JSON Schema objects side by side. The lens resolves local <code>$defs</code>, compares contract direction (Response, Request, or Strict), and separates safe additive edits from red-alert breakers — entirely in your browser.
+        </p>
+      </div>
+    </section>
+
+    <!-- Mode & Preset Controls -->
+    <section class="control-strip" aria-label="Comparison mode and sample schemas">
+      <div class="control-row">
+        <div class="mode-group" role="group" aria-label="Compatibility perspective">
+          <button type="button" class="mode-btn" data-mode="response" aria-pressed="true" title="Flags changes that break API consumers reading responses">
+            Response (Producer &rarr; Consumer)
+          </button>
+          <button type="button" class="mode-btn" data-mode="request" aria-pressed="false" title="Flags changes that reject payloads from existing API clients">
+            Request (Client &rarr; Server)
+          </button>
+          <button type="button" class="mode-btn" data-mode="strict" aria-pressed="false" title="Flags breaking changes from either direction">
+            Strict (Both Directions)
+          </button>
+        </div>
+
+        <div class="preset-group" aria-label="Sample presets">
+          <span class="preset-label">Presets:</span>
+          <button type="button" class="preset-btn active" data-preset="payments">Payments v1&rarr;v2</button>
+          <button type="button" class="preset-btn" data-preset="safe">Safe Additive</button>
+          <button type="button" class="preset-btn" data-preset="constraints">Constraint Shifts</button>
+          <button type="button" class="preset-btn" data-preset="defs">$defs Ref Diff</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual JSON Schema Editors -->
+    <section class="editor-grid" aria-label="JSON Schema input editors">
+      <div class="editor-card" id="base-card">
+        <div class="editor-head">
+          <div class="editor-title-wrap">
+            <span class="version-badge badge-base">BASE</span>
+            <label class="editor-label" for="base-schema">Baseline Schema (v1)</label>
+          </div>
+          <div class="editor-tools">
+            <button type="button" class="icon-btn" id="upload-base-btn" title="Load baseline JSON file" aria-label="Load baseline JSON file">Load</button>
+            <input type="file" id="upload-base-file" class="hidden-input" accept=".json,application/json" />
+            <button type="button" class="icon-btn" id="format-base-btn" title="Pretty-format baseline JSON" aria-label="Pretty-format baseline JSON">Fmt</button>
+            <button type="button" class="icon-btn" id="clear-base-btn" title="Clear baseline schema" aria-label="Clear baseline schema">Clr</button>
+          </div>
+        </div>
+        <textarea id="base-schema" class="schema-textarea" spellcheck="false" aria-label="Baseline JSON Schema v1"></textarea>
+        <div class="editor-foot">
+          <span class="parse-status ok" id="base-status">Valid JSON</span>
+          <span id="base-stats">0 props &bull; 0 B</span>
+        </div>
+      </div>
+
+      <div class="editor-card" id="cand-card">
+        <div class="editor-head">
+          <div class="editor-title-wrap">
+            <span class="version-badge badge-cand">CAND</span>
+            <label class="editor-label" for="cand-schema">Candidate Schema (v2)</label>
+          </div>
+          <div class="editor-tools">
+            <button type="button" class="icon-btn" id="upload-cand-btn" title="Load candidate JSON file" aria-label="Load candidate JSON file">Load</button>
+            <input type="file" id="upload-cand-file" class="hidden-input" accept=".json,application/json" />
+            <button type="button" class="icon-btn" id="format-cand-btn" title="Pretty-format candidate JSON" aria-label="Pretty-format candidate JSON">Fmt</button>
+            <button type="button" class="icon-btn" id="clear-cand-btn" title="Clear candidate schema" aria-label="Clear candidate schema">Clr</button>
+          </div>
+        </div>
+        <textarea id="cand-schema" class="schema-textarea" spellcheck="false" aria-label="Candidate JSON Schema v2"></textarea>
+        <div class="editor-foot">
+          <span class="parse-status ok" id="cand-status">Valid JSON</span>
+          <span id="cand-stats">0 props &bull; 0 B</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Action Bar -->
+    <div class="center-actions">
+      <div class="action-cluster">
+        <button type="button" class="btn btn-primary" id="run-diff-btn">Analyze Diff Now</button>
+        <button type="button" class="btn" id="swap-btn" title="Swap Baseline and Candidate schemas">&#8646; Swap v1 &harr; v2</button>
+        <button type="button" class="btn" id="format-both-btn">Format Both</button>
+      </div>
+      <div class="action-cluster">
+        <button type="button" class="btn btn-sm" id="copy-md-btn">Copy Markdown</button>
+        <button type="button" class="btn btn-sm" id="copy-json-btn">Copy JSON</button>
+        <button type="button" class="btn btn-sm" id="download-md-btn">Export .md</button>
+        <button type="button" class="btn btn-sm" id="share-btn">Copy Link</button>
+      </div>
+    </div>
+
+    <!-- Verdict Summary Dashboard -->
+    <section class="verdict-card verdict-major" id="verdict-card" aria-live="polite">
+      <div class="verdict-top">
+        <div>
+          <div class="verdict-headline">
+            <span class="semver-badge semver-major" id="semver-badge">MAJOR &bull; BREAKING</span>
+            <h2 class="verdict-title" id="verdict-title">Analyzing schemas&hellip;</h2>
+          </div>
+          <p class="verdict-sub" id="verdict-sub">Comparing v1 baseline against v2 candidate schema.</p>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-label">Breaking</span>
+            <span class="metric-val val-breaking" id="count-breaking">0</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Caution</span>
+            <span class="metric-val val-caution" id="count-caution">0</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Additive</span>
+            <span class="metric-val val-additive" id="count-additive">0</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Metadata</span>
+            <span class="metric-val val-meta" id="count-meta">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="meter-wrap" aria-label="Change severity distribution">
+        <div class="meter-track">
+          <div class="meter-seg seg-breaking" id="seg-breaking" style="width: 0%"></div>
+          <div class="meter-seg seg-caution" id="seg-caution" style="width: 0%"></div>
+          <div class="meter-seg seg-additive" id="seg-additive" style="width: 0%"></div>
+          <div class="meter-seg seg-meta" id="seg-meta" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diff Findings List -->
+    <section class="results-panel" aria-label="Detailed schema diff findings">
+      <div class="results-toolbar">
+        <div class="filter-pills" role="group" aria-label="Filter findings by severity">
+          <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">All (<span id="pill-all">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="breaking" aria-pressed="false">Breaking (<span id="pill-breaking">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="caution" aria-pressed="false">Caution (<span id="pill-caution">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="additive" aria-pressed="false">Additive (<span id="pill-additive">0</span>)</button>
+          <button type="button" class="filter-pill" data-filter="meta" aria-pressed="false">Meta (<span id="pill-meta">0</span>)</button>
+        </div>
+
+        <div class="search-row">
+          <input type="search" id="search-input" class="search-input" placeholder="Filter by JSONPath, rule, or message..." aria-label="Filter findings" />
+          <label class="btn btn-sm" style="gap:6px;">
+            <input type="checkbox" id="hide-meta-toggle" />
+            <span>Hide meta</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="diff-list" id="diff-list"></div>
+    </section>
+
+    <!-- Rules Matrix & FAQ -->
+    <section class="reference-grid" aria-label="Compatibility rules and FAQ">
+      <div class="ref-card">
+        <h2>Compatibility Rules Matrix</h2>
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>Change</th>
+              <th>Response</th>
+              <th>Request</th>
+              <th>Strict</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Property removed</td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+            <tr>
+              <td>Optional property added</td>
+              <td><span class="sev-chip additive">Additive</span></td>
+              <td><span class="sev-chip additive">Additive</span></td>
+              <td><span class="sev-chip additive">Additive</span></td>
+            </tr>
+            <tr>
+              <td>New required field</td>
+              <td><span class="sev-chip additive">Additive</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+            <tr>
+              <td>Required made optional</td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip additive">Additive</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+            <tr>
+              <td>Enum value removed</td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+            <tr>
+              <td>Enum value added</td>
+              <td><span class="sev-chip caution">Caution</span></td>
+              <td><span class="sev-chip additive">Additive</span></td>
+              <td><span class="sev-chip caution">Caution</span></td>
+            </tr>
+            <tr>
+              <td>Type shift / narrowed</td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+            <tr>
+              <td>Bounds tightened</td>
+              <td><span class="sev-chip caution">Caution</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+              <td><span class="sev-chip breaking">Breaking</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ref-card">
+        <h2>Frequently Asked Questions</h2>
+        <details class="faq-item" open>
+          <summary>Are my JSON Schemas uploaded to any server?</summary>
+          <p>No. Every parse, <code>$ref</code> resolution, diff comparison, and Markdown/JSON export runs 100% locally inside your browser tab.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Why does Response mode differ from Request mode?</summary>
+          <p>In a response body, removing a required field breaks consumers that expect it to exist. In a request body, adding a new required field rejects payloads from older clients. Strict mode flags both simultaneously.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Are local $ref pointers supported?</summary>
+          <p>Yes. Internal JSON Pointers like <code>#/$defs/Money</code> and <code>#/definitions/Address</code> are resolved with cycle protection before comparing node contracts.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <div>
+        <div class="footer-brand">Engineered by Neal Frazier Tech (@1nc0gn30) &bull; NullAI Platform</div>
+        <div class="sol-row">
+          Solana Tip: <span id="sol-addr">GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK</span>
+          <button type="button" class="sol-copy-btn" id="copy-sol-btn">Copy</button>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://www.nealfrazier.tech/autopilot-100" target="_blank" rel="noopener noreferrer">Autopilot 100</a>
+        <a href="https://x.com/nealfraziertech" target="_blank" rel="noopener noreferrer">@nealfraziertech</a>
+        <a href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">&#9749; Buy Us a Coffee</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /**
+       * @typedef {'breaking' | 'caution' | 'additive' | 'meta'} Severity
+       * @typedef {'response' | 'request' | 'strict'} CompareMode
+       * @typedef {{
+       *   id: string,
+       *   severity: Severity,
+       *   rule: string,
+       *   path: string,
+       *   summary: string,
+       *   impact: string,
+       *   before?: unknown,
+       *   after?: unknown
+       * }} DiffFinding
+       */
+
+      const PRESETS = {
+        payments: {
+          base: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'PaymentIntent',
+            type: 'object',
+            required: ['id', 'amount', 'currency', 'status'],
+            properties: {
+              id: { type: 'string', pattern: '^pi_[a-zA-Z0-9]+$' },
+              amount: { type: 'number', minimum: 0.01 },
+              currency: { type: 'string', enum: ['USD', 'EUR', 'GBP', 'JPY'] },
+              status: {
+                type: 'string',
+                enum: ['pending', 'authorized', 'captured', 'refunded', 'failed']
+              },
+              customerEmail: { type: ['string', 'null'], format: 'email' },
+              legacyRef: { type: 'string', description: 'Deprecated ERP trace code' },
+              metadata: { type: 'object', additionalProperties: true }
+            },
+            additionalProperties: true
+          },
+          cand: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'PaymentIntent v2',
+            type: 'object',
+            required: ['id', 'amount', 'currency', 'status', 'idempotencyKey'],
+            properties: {
+              id: { type: 'string', pattern: '^pi_[a-zA-Z0-9]{12,}$' },
+              amount: { type: 'integer', minimum: 1 },
+              currency: { type: 'string', enum: ['USD', 'EUR', 'CAD'] },
+              status: {
+                type: 'string',
+                enum: ['pending', 'captured', 'failed']
+              },
+              customerEmail: { type: 'string', format: 'email' },
+              idempotencyKey: { type: 'string', minLength: 16 },
+              settledAt: { type: ['string', 'null'], format: 'date-time' },
+              metadata: { type: 'object', additionalProperties: false }
+            },
+            additionalProperties: false
+          }
+        },
+        safe: {
+          base: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'UserProfile',
+            type: 'object',
+            required: ['id', 'handle'],
+            properties: {
+              id: { type: 'string' },
+              handle: { type: 'string', minLength: 3, maxLength: 24 },
+              score: { type: 'integer', minimum: 0, maximum: 100 },
+              roles: { type: 'array', items: { type: 'string' }, maxItems: 5 }
+            }
+          },
+          cand: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'UserProfile',
+            description: 'Added optional avatarUrl and widened bounds safely.',
+            type: 'object',
+            required: ['id', 'handle'],
+            properties: {
+              id: { type: 'string' },
+              handle: { type: 'string', minLength: 2, maxLength: 32 },
+              score: { type: 'number', minimum: 0, maximum: 1000 },
+              avatarUrl: { type: ['string', 'null'], format: 'uri' },
+              roles: { type: 'array', items: { type: 'string' }, maxItems: 10 }
+            }
+          }
+        },
+        constraints: {
+          base: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'WebhookPayload',
+            type: 'object',
+            required: ['eventId', 'items'],
+            properties: {
+              eventId: { type: 'string', minLength: 8, maxLength: 64 },
+              attempt: { type: 'integer', minimum: 1, maximum: 10 },
+              delayMs: { type: 'number', multipleOf: 50 },
+              items: {
+                type: 'array',
+                minItems: 0,
+                maxItems: 100,
+                uniqueItems: false,
+                items: { type: 'string' }
+              },
+              signature: { type: 'string', deprecated: false }
+            }
+          },
+          cand: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'WebhookPayload',
+            type: 'object',
+            required: ['eventId', 'items'],
+            properties: {
+              eventId: { type: 'string', minLength: 16, maxLength: 48 },
+              attempt: { type: 'integer', minimum: 1, maximum: 5 },
+              delayMs: { type: 'number', multipleOf: 100 },
+              items: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 50,
+                uniqueItems: true,
+                items: { type: 'string', format: 'uuid' }
+              },
+              signature: { type: 'string', deprecated: true }
+            }
+          }
+        },
+        defs: {
+          base: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'OrderEnvelope',
+            type: 'object',
+            required: ['orderId', 'total'],
+            properties: {
+              orderId: { type: 'string' },
+              total: { $ref: '#/$defs/Money' },
+              billingAddress: { $ref: '#/$defs/Address' }
+            },
+            $defs: {
+              Money: {
+                type: 'object',
+                required: ['amount', 'currency'],
+                properties: {
+                  amount: { type: 'number', minimum: 0 },
+                  currency: { type: 'string', enum: ['USD', 'EUR', 'GBP'] }
+                }
+              },
+              Address: {
+                type: 'object',
+                required: ['line1', 'city', 'postalCode'],
+                properties: {
+                  line1: { type: 'string' },
+                  city: { type: 'string' },
+                  postalCode: { type: 'string' }
+                }
+              }
+            }
+          },
+          cand: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            title: 'OrderEnvelope',
+            type: 'object',
+            required: ['orderId', 'total'],
+            properties: {
+              orderId: { type: 'string' },
+              total: { $ref: '#/$defs/Money' },
+              billingAddress: { $ref: '#/$defs/Address' }
+            },
+            $defs: {
+              Money: {
+                type: 'object',
+                required: ['amount', 'currency'],
+                properties: {
+                  amount: { type: 'integer', minimum: 0 },
+                  currency: { type: 'string', enum: ['USD', 'EUR'] }
+                }
+              },
+              Address: {
+                type: 'object',
+                required: ['line1', 'city', 'country'],
+                properties: {
+                  line1: { type: 'string' },
+                  city: { type: 'string' },
+                  country: { type: 'string', minLength: 2, maxLength: 2 }
+                }
+              }
+            }
+          }
+        }
+      };
+
+      const state = {
+        mode: /** @type {CompareMode} */ ('response'),
+        filter: 'all',
+        search: '',
+        hideMeta: false,
+        findings: /** @type {DiffFinding[]} */ ([]),
+        lastBase: null,
+        lastCand: null,
+        baseError: null,
+        candError: null,
+        activePreset: 'payments'
+      };
+
+      const el = {
+        baseSchema: document.getElementById('base-schema'),
+        candSchema: document.getElementById('cand-schema'),
+        baseCard: document.getElementById('base-card'),
+        candCard: document.getElementById('cand-card'),
+        baseStatus: document.getElementById('base-status'),
+        candStatus: document.getElementById('cand-status'),
+        baseStats: document.getElementById('base-stats'),
+        candStats: document.getElementById('cand-stats'),
+        verdictCard: document.getElementById('verdict-card'),
+        semverBadge: document.getElementById('semver-badge'),
+        verdictTitle: document.getElementById('verdict-title'),
+        verdictSub: document.getElementById('verdict-sub'),
+        countBreaking: document.getElementById('count-breaking'),
+        countCaution: document.getElementById('count-caution'),
+        countAdditive: document.getElementById('count-additive'),
+        countMeta: document.getElementById('count-meta'),
+        segBreaking: document.getElementById('seg-breaking'),
+        segCaution: document.getElementById('seg-caution'),
+        segAdditive: document.getElementById('seg-additive'),
+        segMeta: document.getElementById('seg-meta'),
+        pillAll: document.getElementById('pill-all'),
+        pillBreaking: document.getElementById('pill-breaking'),
+        pillCaution: document.getElementById('pill-caution'),
+        pillAdditive: document.getElementById('pill-additive'),
+        pillMeta: document.getElementById('pill-meta'),
+        diffList: document.getElementById('diff-list'),
+        searchInput: document.getElementById('search-input'),
+        hideMetaToggle: document.getElementById('hide-meta-toggle'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        el.toast.textContent = message;
+        el.toast.classList.toggle('err', isError);
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('show');
+        }, 2600);
+      }
+
+      function isPlainObject(v) {
+        return v !== null && typeof v === 'object' && !Array.isArray(v);
+      }
+
+      function stableStringify(v) {
+        if (v === undefined) return 'undefined';
+        if (v === null || typeof v !== 'object') return JSON.stringify(v);
+        if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+        const keys = Object.keys(v).sort();
+        return '{' + keys.map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+      }
+
+      function deepEqual(a, b) {
+        return stableStringify(a) === stableStringify(b);
+      }
+
+      function formatValue(v) {
+        if (v === undefined) return '(omitted)';
+        try {
+          return JSON.stringify(v, null, 2);
+        } catch {
+          return String(v);
+        }
+      }
+
+      function formatBytes(str) {
+        const bytes = new Blob([str]).size;
+        if (bytes < 1024) return bytes + ' B';
+        return (bytes / 1024).toFixed(1) + ' KB';
+      }
+
+      function countProps(schema) {
+        if (!isPlainObject(schema)) return 0;
+        let count = 0;
+        const visited = new Set();
+        function walk(node) {
+          if (!isPlainObject(node) || visited.has(node)) return;
+          visited.add(node);
+          if (isPlainObject(node.properties)) {
+            const keys = Object.keys(node.properties);
+            count += keys.length;
+            keys.forEach((k) => walk(node.properties[k]));
+          }
+          if (isPlainObject(node.items)) walk(node.items);
+        }
+        walk(schema);
+        return count;
+      }
+
+      /**
+       * Resolve local JSON Pointer (#/$defs/Foo, #/definitions/Bar) with cycle guard.
+       */
+      function resolveRef(node, root, seenRefs) {
+        if (!isPlainObject(node) || typeof node.$ref !== 'string') return node;
+        const ref = node.$ref;
+        if (!ref.startsWith('#/')) return node;
+        if (seenRefs.has(ref)) return node;
+        const parts = ref
+          .slice(2)
+          .split('/')
+          .map((p) => p.replace(/~1/g, '/').replace(/~0/g, '~'));
+        let target = root;
+        for (const part of parts) {
+          if (isPlainObject(target) && Object.prototype.hasOwnProperty.call(target, part)) {
+            target = target[part];
+          } else {
+            return node;
+          }
+        }
+        if (!isPlainObject(target)) return target;
+        const nextSeen = new Set(seenRefs);
+        nextSeen.add(ref);
+        const resolvedTarget = resolveRef(target, root, nextSeen);
+        if (!isPlainObject(resolvedTarget)) return resolvedTarget;
+        const merged = Object.assign({}, resolvedTarget);
+        for (const k of Object.keys(node)) {
+          if (k !== '$ref') merged[k] = node[k];
+        }
+        return merged;
+      }
+
+      function normalizeTypes(node) {
+        if (!isPlainObject(node)) return null;
+        let types = [];
+        if (typeof node.type === 'string') types = [node.type];
+        else if (Array.isArray(node.type)) types = node.type.filter((t) => typeof t === 'string');
+        else return null;
+        if (node.nullable === true && !types.includes('null')) types.push('null');
+        return Array.from(new Set(types));
+      }
+
+      /**
+       * Core JSON Schema Diff Engine.
+       * @param {unknown} baseRoot
+       * @param {unknown} candRoot
+       * @param {CompareMode} mode
+       * @returns {DiffFinding[]}
+       */
+      function diffSchemas(baseRoot, candRoot, mode) {
+        /** @type {DiffFinding[]} */
+        const findings = [];
+        let seq = 0;
+
+        /**
+         * @param {Severity} severity
+         * @param {string} rule
+         * @param {string} path
+         * @param {string} summary
+         * @param {string} impact
+         * @param {unknown} [before]
+         * @param {unknown} [after]
+         */
+        function push(severity, rule, path, summary, impact, before, after) {
+          findings.push({
+            id: 'f-' + (++seq),
+            severity,
+            rule,
+            path,
+            summary,
+            impact,
+            before,
+            after
+          });
+        }
+
+        function reqTightenSev() {
+          return mode === 'response' ? 'additive' : 'breaking';
+        }
+        function reqLoosenSev() {
+          return mode === 'request' ? 'additive' : 'breaking';
+        }
+        function constraintTightenSev() {
+          return mode === 'response' ? 'caution' : 'breaking';
+        }
+        function enumAddedSev() {
+          return mode === 'request' ? 'additive' : 'caution';
+        }
+
+        function isSubtypeCompatible(oldType, newTypes) {
+          if (newTypes.includes(oldType)) return true;
+          if (oldType === 'integer' && newTypes.includes('number')) return true;
+          return false;
+        }
+
+        function compareNodes(rawA, rawB, path, activePairs) {
+          const a = resolveRef(rawA, baseRoot, new Set());
+          const b = resolveRef(rawB, candRoot, new Set());
+
+          if (typeof a === 'boolean' || typeof b === 'boolean') {
+            if (a !== b) {
+              const sev = b === false ? 'breaking' : 'additive';
+              push(
+                sev,
+                b === false ? 'SCHEMA_DENIED' : 'SCHEMA_PERMITTED',
+                path,
+                `Boolean schema changed from ${String(a)} to ${String(b)}`,
+                b === false
+                  ? 'Values previously accepted are now unconditionally rejected.'
+                  : 'Schema now accepts any value where it previously rejected them.',
+                a,
+                b
+              );
+            }
+            return;
+          }
+
+          if (!isPlainObject(a) || !isPlainObject(b)) {
+            if (!deepEqual(a, b)) {
+              push('caution', 'SCHEMA_REPLACED', path, 'Node structure replaced', 'Review contract compatibility manually.', a, b);
+            }
+            return;
+          }
+
+          // Cycle protection
+          const pairKey = path + '::' + (rawA && rawA.$ref ? rawA.$ref : '') + '::' + (rawB && rawB.$ref ? rawB.$ref : '');
+          if (activePairs.has(pairKey)) return;
+          const nextPairs = new Set(activePairs);
+          nextPairs.add(pairKey);
+
+          // Type & nullable comparison
+          const typesA = normalizeTypes(a);
+          const typesB = normalizeTypes(b);
+          if (typesA !== null && typesB !== null) {
+            const lost = typesA.filter((t) => !isSubtypeCompatible(t, typesB));
+            const gained = typesB.filter((t) => !isSubtypeCompatible(t, typesA));
+            const integerNarrowed = typesA.includes('number') && !typesA.includes('integer') && typesB.includes('integer') && !typesB.includes('number');
+
+            if (integerNarrowed) {
+              push(
+                'breaking',
+                'TYPE_NARROWED',
+                path,
+                'Numeric type narrowed from number to integer',
+                'Floating-point values (e.g., 19.99) will fail validation or break decimal parsers.',
+                typesA.length === 1 ? typesA[0] : typesA,
+                typesB.length === 1 ? typesB[0] : typesB
+              );
+            } else if (lost.length > 0) {
+              push(
+                'breaking',
+                'TYPE_SHIFT',
+                path,
+                `Type lost support for: ${lost.join(', ')}`,
+                'Existing consumers or producers sending/expecting the removed type will break.',
+                typesA.length === 1 ? typesA[0] : typesA,
+                typesB.length === 1 ? typesB[0] : typesB
+              );
+            } else if (gained.length > 0) {
+              const addedNull = gained.includes('null') && !typesA.includes('null');
+              push(
+                addedNull && mode === 'response' ? 'caution' : 'additive',
+                addedNull ? 'NULLABLE_ADDED' : 'TYPE_WIDENED',
+                path,
+                `Type widened to include: ${gained.join(', ')}`,
+                addedNull && mode === 'response'
+                  ? 'Consumers that do not null-check this response field may throw null-pointer errors.'
+                  : 'Schema now accepts additional value types without rejecting prior valid ones.',
+                typesA.length === 1 ? typesA[0] : typesA,
+                typesB.length === 1 ? typesB[0] : typesB
+              );
+            }
+          } else if (typesA === null && typesB !== null) {
+            push(
+              constraintTightenSev(),
+              'TYPE_RESTRICTED',
+              path,
+              `Previously untyped schema restricted to: ${typesB.join(' | ')}`,
+              'Payloads outside the newly enforced type will now fail schema validation.',
+              '(any type)',
+              typesB.length === 1 ? typesB[0] : typesB
+            );
+          } else if (typesA !== null && typesB === null) {
+            push(
+              'additive',
+              'TYPE_REMOVED',
+              path,
+              'Type constraint removed (any type permitted)',
+              'Server/schema accepts broader values, though strongly typed consumers should verify assumptions.',
+              typesA.length === 1 ? typesA[0] : typesA,
+              '(any type)'
+            );
+          }
+
+          // Const comparison
+          const hasConstA = Object.prototype.hasOwnProperty.call(a, 'const');
+          const hasConstB = Object.prototype.hasOwnProperty.call(b, 'const');
+          if (hasConstA && hasConstB && !deepEqual(a.const, b.const)) {
+            push(
+              'breaking',
+              'CONST_CHANGED',
+              path,
+              'Constant literal value changed',
+              'Strict equality checks against the old constant value will fail.',
+              a.const,
+              b.const
+            );
+          } else if (!hasConstA && hasConstB) {
+            push(
+              'breaking',
+              'CONST_ADDED',
+              path,
+              'New const restriction added',
+              'Only one exact literal value is now accepted.',
+              undefined,
+              b.const
+            );
+          } else if (hasConstA && !hasConstB) {
+            push(
+              'additive',
+              'CONST_REMOVED',
+              path,
+              'const restriction removed',
+              'Field is no longer locked to a single literal value.',
+              a.const,
+              undefined
+            );
+          }
+
+          // Enum comparison
+          const hasEnumA = Array.isArray(a.enum);
+          const hasEnumB = Array.isArray(b.enum);
+          if (hasEnumA && hasEnumB) {
+            const removed = a.enum.filter((v) => !b.enum.some((w) => deepEqual(v, w)));
+            const added = b.enum.filter((v) => !a.enum.some((w) => deepEqual(v, w)));
+            if (removed.length > 0) {
+              push(
+                'breaking',
+                'ENUM_NARROWED',
+                path,
+                `Enum removed ${removed.length} allowed value(s): ${removed.map((v) => JSON.stringify(v)).join(', ')}`,
+                'Callers or consumers relying on removed enum members will fail validation or hit unhandled branches.',
+                a.enum,
+                b.enum
+              );
+            }
+            if (added.length > 0) {
+              push(
+                enumAddedSev(),
+                'ENUM_WIDENED',
+                path,
+                `Enum added ${added.length} new value(s): ${added.map((v) => JSON.stringify(v)).join(', ')}`,
+                mode === 'request'
+                  ? 'New enum values are backwards compatible for clients sending existing values.'
+                  : 'Exhaustive switch statements on API consumer clients should handle the new enum variant.',
+                a.enum,
+                b.enum
+              );
+            }
+          } else if (!hasEnumA && hasEnumB) {
+            push(
+              'breaking',
+              'ENUM_ADDED',
+              path,
+              'Free-form value restricted to a closed enum set',
+              'Values outside the new enum list will now be rejected.',
+              undefined,
+              b.enum
+            );
+          } else if (hasEnumA && !hasEnumB) {
+            push(
+              'additive',
+              'ENUM_REMOVED',
+              path,
+              'Enum restriction removed',
+              'Field now accepts any value matching its base type.',
+              a.enum,
+              undefined
+            );
+          }
+
+          // Required array
+          const reqA = Array.isArray(a.required) ? a.required.filter((r) => typeof r === 'string') : [];
+          const reqB = Array.isArray(b.required) ? b.required.filter((r) => typeof r === 'string') : [];
+          const addedReq = reqB.filter((r) => !reqA.includes(r));
+          const removedReq = reqA.filter((r) => !reqB.includes(r));
+
+          const propsA = isPlainObject(a.properties) ? a.properties : {};
+          const propsB = isPlainObject(b.properties) ? b.properties : {};
+
+          for (const field of addedReq) {
+            push(
+              reqTightenSev(),
+              'REQUIRED_ADDED',
+              `${path}.properties.${field}`,
+              `Property "${field}" is now required`,
+              mode === 'response'
+                ? 'Responses always include this field; existing response readers continue to work safely.'
+                : 'Existing clients omitting this field will be rejected with validation errors.',
+              'optional',
+              'required'
+            );
+          }
+
+          for (const field of removedReq) {
+            const alsoRemovedProp = !Object.prototype.hasOwnProperty.call(propsB, field);
+            if (!alsoRemovedProp) {
+              push(
+                reqLoosenSev(),
+                'REQUIRED_REMOVED',
+                `${path}.properties.${field}`,
+                `Property "${field}" changed from required to optional`,
+                mode === 'request'
+                  ? 'Clients may now omit this field safely.'
+                  : 'Response consumers assuming this property is always present may encounter undefined/null.',
+                'required',
+                'optional'
+              );
+            }
+          }
+
+          // Properties diff
+          const keysA = Object.keys(propsA);
+          const keysB = Object.keys(propsB);
+          for (const k of keysA) {
+            if (!Object.prototype.hasOwnProperty.call(propsB, k)) {
+              push(
+                'breaking',
+                'PROP_REMOVED',
+                `${path}.properties.${k}`,
+                `Property "${k}" was removed`,
+                reqA.includes(k)
+                  ? 'Required property vanished — consumers reading it will break immediately.'
+                  : 'Optional property removed — clients accessing or sending it will break.',
+                propsA[k],
+                undefined
+              );
+            } else {
+              compareNodes(propsA[k], propsB[k], `${path}.properties.${k}`, nextPairs);
+            }
+          }
+          for (const k of keysB) {
+            if (!Object.prototype.hasOwnProperty.call(propsA, k)) {
+              const isNewReq = reqB.includes(k);
+              if (!isNewReq) {
+                push(
+                  'additive',
+                  'PROP_ADDED',
+                  `${path}.properties.${k}`,
+                  `Optional property "${k}" added`,
+                  'Backwards-compatible additive field for tolerant readers.',
+                  undefined,
+                  propsB[k]
+                );
+              }
+            }
+          }
+
+          // additionalProperties
+          const apA = a.additionalProperties;
+          const apB = b.additionalProperties;
+          if (!deepEqual(apA, apB)) {
+            const effA = apA === undefined ? true : apA;
+            const effB = apB === undefined ? true : apB;
+            if (effA !== false && effB === false) {
+              push(
+                constraintTightenSev(),
+                'ADDITIONAL_PROPS_CLOSED',
+                `${path}.additionalProperties`,
+                'additionalProperties tightened to false',
+                mode === 'response'
+                  ? 'Tighter object shape; existing response readers are generally safe unless extending payloads.'
+                  : 'Clients sending extra undocumented keys will now be rejected.',
+                effA,
+                false
+              );
+            } else if (effA === false && effB !== false) {
+              push(
+                'additive',
+                'ADDITIONAL_PROPS_OPENED',
+                `${path}.additionalProperties`,
+                'additionalProperties relaxed from false',
+                'Schema now permits undeclared extension properties.',
+                false,
+                effB
+              );
+            } else if (isPlainObject(apA) && isPlainObject(apB)) {
+              compareNodes(apA, apB, `${path}.additionalProperties`, nextPairs);
+            }
+          }
+
+          // Numeric bounds
+          const numericMinKeys = [
+            ['minimum', 'MIN_RAISED', 'MIN_LOWERED'],
+            ['exclusiveMinimum', 'EXCL_MIN_RAISED', 'EXCL_MIN_LOWERED']
+          ];
+          for (const [key, tightRule, looseRule] of numericMinKeys) {
+            const va = typeof a[key] === 'number' ? a[key] : undefined;
+            const vb = typeof b[key] === 'number' ? b[key] : undefined;
+            if (va !== vb) {
+              if (vb !== undefined && (va === undefined || vb > va)) {
+                push(
+                  constraintTightenSev(),
+                  tightRule,
+                  `${path}.${key}`,
+                  `${key} raised from ${va ?? '(none)'} to ${vb}`,
+                  'Smaller numeric values previously allowed are now outside the valid range.',
+                  va,
+                  vb
+                );
+              } else if (va !== undefined && (vb === undefined || vb < va)) {
+                push(
+                  'additive',
+                  looseRule,
+                  `${path}.${key}`,
+                  `${key} lowered from ${va} to ${vb ?? '(none)'}`,
+                  'Lower bound relaxed — previously valid numbers remain valid.',
+                  va,
+                  vb
+                );
+              }
+            }
+          }
+
+          const numericMaxKeys = [
+            ['maximum', 'MAX_LOWERED', 'MAX_RAISED'],
+            ['exclusiveMaximum', 'EXCL_MAX_LOWERED', 'EXCL_MAX_RAISED']
+          ];
+          for (const [key, tightRule, looseRule] of numericMaxKeys) {
+            const va = typeof a[key] === 'number' ? a[key] : undefined;
+            const vb = typeof b[key] === 'number' ? b[key] : undefined;
+            if (va !== vb) {
+              if (vb !== undefined && (va === undefined || vb < va)) {
+                push(
+                  constraintTightenSev(),
+                  tightRule,
+                  `${path}.${key}`,
+                  `${key} lowered from ${va ?? '(none)'} to ${vb}`,
+                  'Larger numeric values previously allowed are now rejected.',
+                  va,
+                  vb
+                );
+              } else if (va !== undefined && (vb === undefined || vb > va)) {
+                push(
+                  'additive',
+                  looseRule,
+                  `${path}.${key}`,
+                  `${key} raised from ${va} to ${vb ?? '(none)'}`,
+                  'Upper bound relaxed — previously valid numbers remain valid.',
+                  va,
+                  vb
+                );
+              }
+            }
+          }
+
+          if (a.multipleOf !== b.multipleOf) {
+            if (b.multipleOf !== undefined) {
+              push(
+                constraintTightenSev(),
+                'MULTIPLE_OF_CHANGED',
+                `${path}.multipleOf`,
+                `multipleOf changed from ${a.multipleOf ?? '(none)'} to ${b.multipleOf}`,
+                'Values that are not clean multiples of the new divisor will fail validation.',
+                a.multipleOf,
+                b.multipleOf
+              );
+            } else {
+              push('additive', 'MULTIPLE_OF_REMOVED', `${path}.multipleOf`, 'multipleOf constraint removed', 'Arbitrary increments are now allowed.', a.multipleOf, undefined);
+            }
+          }
+
+          // String & Array & Object length/count bounds
+          const minCountRules = [
+            ['minLength', 'MIN_LENGTH_RAISED', 'MIN_LENGTH_LOWERED', 'characters'],
+            ['minItems', 'MIN_ITEMS_RAISED', 'MIN_ITEMS_LOWERED', 'items'],
+            ['minProperties', 'MIN_PROPS_RAISED', 'MIN_PROPS_LOWERED', 'properties']
+          ];
+          for (const [key, tightRule, looseRule, unit] of minCountRules) {
+            const va = typeof a[key] === 'number' ? a[key] : undefined;
+            const vb = typeof b[key] === 'number' ? b[key] : undefined;
+            if (va !== vb) {
+              if (vb !== undefined && (va === undefined || vb > va)) {
+                push(
+                  constraintTightenSev(),
+                  tightRule,
+                  `${path}.${key}`,
+                  `${key} raised from ${va ?? '(none)'} to ${vb} ${unit}`,
+                  'Shorter inputs that previously passed validation will now be rejected.',
+                  va,
+                  vb
+                );
+              } else if (va !== undefined && (vb === undefined || vb < va)) {
+                push(
+                  'additive',
+                  looseRule,
+                  `${path}.${key}`,
+                  `${key} lowered from ${va} to ${vb ?? '(none)'} ${unit}`,
+                  'Minimum requirement relaxed — existing valid inputs remain valid.',
+                  va,
+                  vb
+                );
+              }
+            }
+          }
+
+          const maxCountRules = [
+            ['maxLength', 'MAX_LENGTH_LOWERED', 'MAX_LENGTH_RAISED', 'characters'],
+            ['maxItems', 'MAX_ITEMS_LOWERED', 'MAX_ITEMS_RAISED', 'items'],
+            ['maxProperties', 'MAX_PROPS_LOWERED', 'MAX_PROPS_RAISED', 'properties']
+          ];
+          for (const [key, tightRule, looseRule, unit] of maxCountRules) {
+            const va = typeof a[key] === 'number' ? a[key] : undefined;
+            const vb = typeof b[key] === 'number' ? b[key] : undefined;
+            if (va !== vb) {
+              if (vb !== undefined && (va === undefined || vb < va)) {
+                push(
+                  constraintTightenSev(),
+                  tightRule,
+                  `${path}.${key}`,
+                  `${key} lowered from ${va ?? '(none)'} to ${vb} ${unit}`,
+                  'Longer inputs previously accepted will now be rejected.',
+                  va,
+                  vb
+                );
+              } else if (va !== undefined && (vb === undefined || vb > va)) {
+                push(
+                  'additive',
+                  looseRule,
+                  `${path}.${key}`,
+                  `${key} raised from ${va} to ${vb ?? '(none)'} ${unit}`,
+                  'Maximum limit relaxed — existing valid inputs remain valid.',
+                  va,
+                  vb
+                );
+              }
+            }
+          }
+
+          // Pattern & format
+          if (a.pattern !== b.pattern) {
+            if (b.pattern !== undefined && a.pattern === undefined) {
+              push(
+                constraintTightenSev(),
+                'PATTERN_ADDED',
+                `${path}.pattern`,
+                'New regex pattern validation added',
+                'Strings not matching the new regular expression will fail validation.',
+                undefined,
+                b.pattern
+              );
+            } else if (a.pattern !== undefined && b.pattern === undefined) {
+              push('additive', 'PATTERN_REMOVED', `${path}.pattern`, 'Regex pattern restriction removed', 'Any string matching other constraints is now allowed.', a.pattern, undefined);
+            } else {
+              push(
+                'caution',
+                'PATTERN_CHANGED',
+                `${path}.pattern`,
+                'Regex pattern modified',
+                'Verify whether previously accepted strings still match the updated regex.',
+                a.pattern,
+                b.pattern
+              );
+            }
+          }
+
+          if (a.format !== b.format) {
+            if (b.format !== undefined && a.format === undefined) {
+              push(
+                constraintTightenSev(),
+                'FORMAT_ADDED',
+                `${path}.format`,
+                `Format constraint added: "${b.format}"`,
+                'Validators enforcing format assertions will reject non-conforming values.',
+                undefined,
+                b.format
+              );
+            } else if (a.format !== undefined && b.format === undefined) {
+              push('additive', 'FORMAT_REMOVED', `${path}.format`, `Format "${a.format}" removed`, 'Format constraint relaxed.', a.format, undefined);
+            } else {
+              push(
+                'breaking',
+                'FORMAT_CHANGED',
+                `${path}.format`,
+                `Format changed from "${a.format}" to "${b.format}"`,
+                'Parsers and validators expecting the prior format will fail.',
+                a.format,
+                b.format
+              );
+            }
+          }
+
+          // uniqueItems
+          if (Boolean(a.uniqueItems) !== Boolean(b.uniqueItems)) {
+            if (b.uniqueItems === true) {
+              push(
+                constraintTightenSev(),
+                'UNIQUE_ITEMS_ENABLED',
+                `${path}.uniqueItems`,
+                'uniqueItems switched from false to true',
+                'Arrays containing duplicate entries will now fail validation.',
+                false,
+                true
+              );
+            } else {
+              push('additive', 'UNIQUE_ITEMS_DISABLED', `${path}.uniqueItems`, 'uniqueItems switched from true to false', 'Duplicate array entries are now permitted.', true, false);
+            }
+          }
+
+          // Array items
+          if (a.items !== undefined && b.items !== undefined) {
+            if (isPlainObject(a.items) && isPlainObject(b.items)) {
+              compareNodes(a.items, b.items, `${path}.items`, nextPairs);
+            } else if (!deepEqual(a.items, b.items)) {
+              push('caution', 'ITEMS_CHANGED', `${path}.items`, 'Array items schema changed structurally', 'Review tuple/array item compatibility.', a.items, b.items);
+            }
+          }
+
+          // Combinators (oneOf / anyOf / allOf)
+          for (const comb of ['oneOf', 'anyOf', 'allOf']) {
+            if (Array.isArray(a[comb]) || Array.isArray(b[comb])) {
+              const ca = Array.isArray(a[comb]) ? a[comb].length : 0;
+              const cb = Array.isArray(b[comb]) ? b[comb].length : 0;
+              if (!deepEqual(a[comb], b[comb])) {
+                const isNarrow = (comb !== 'allOf' && cb < ca) || (comb === 'allOf' && cb > ca);
+                push(
+                  isNarrow ? 'breaking' : 'caution',
+                  `${comb.toUpperCase()}_CHANGED`,
+                  `${path}.${comb}`,
+                  `${comb} combinator modified (${ca} -> ${cb} branch(es))`,
+                  isNarrow
+                    ? 'Removing union branches or adding mandatory allOf rules can reject previously valid payloads.'
+                    : 'Combinator branches changed; verify union/intersection semantics.',
+                  a[comb],
+                  b[comb]
+                );
+              }
+            }
+          }
+
+          // Deprecated
+          if (Boolean(a.deprecated) !== Boolean(b.deprecated)) {
+            if (b.deprecated === true) {
+              push('caution', 'FIELD_DEPRECATED', path, 'Marked as deprecated', 'Field still works today but signals planned removal in a future version.', false, true);
+            } else {
+              push('meta', 'FIELD_UNDEPRECATED', path, 'Deprecation flag removed', 'Field is no longer marked deprecated.', true, false);
+            }
+          }
+
+          // Metadata fields
+          for (const metaKey of ['title', 'description', 'default', '$comment']) {
+            if (!deepEqual(a[metaKey], b[metaKey])) {
+              const isDefaultChange = metaKey === 'default' && a[metaKey] !== undefined && b[metaKey] !== undefined;
+              push(
+                isDefaultChange ? 'caution' : 'meta',
+                metaKey === 'default' ? 'DEFAULT_CHANGED' : 'META_UPDATED',
+                `${path}.${metaKey}`,
+                `Updated "${metaKey}" metadata`,
+                isDefaultChange
+                  ? 'Default value changed; clients relying on implicit defaults may observe new behavior.'
+                  : 'Non-breaking documentation or annotation update.',
+                a[metaKey],
+                b[metaKey]
+              );
+            }
+          }
+        }
+
+        compareNodes(baseRoot, candRoot, '$', new Set());
+
+        // Sort: breaking -> caution -> additive -> meta
+        const rank = { breaking: 0, caution: 1, additive: 2, meta: 3 };
+        findings.sort((x, y) => {
+          const d = rank[x.severity] - rank[y.severity];
+          return d !== 0 ? d : x.path.localeCompare(y.path);
+        });
+        return findings;
+      }
+
+      function computeCounts(findings) {
+        const counts = { breaking: 0, caution: 0, additive: 0, meta: 0 };
+        for (const f of findings) counts[f.severity]++;
+        return counts;
+      }
+
+      function parseEditor(textarea, card, statusEl, statsEl) {
+        const raw = textarea.value.trim();
+        if (!raw) {
+          card.classList.add('has-error');
+          statusEl.textContent = 'Empty input — paste a JSON Schema';
+          statusEl.className = 'parse-status err';
+          statsEl.textContent = '0 props • 0 B';
+          return { ok: false, error: 'Empty input' };
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          card.classList.remove('has-error');
+          statusEl.textContent = 'Valid JSON';
+          statusEl.className = 'parse-status ok';
+          statsEl.textContent = `${countProps(parsed)} props • ${formatBytes(raw)}`;
+          return { ok: true, value: parsed };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Invalid JSON';
+          card.classList.add('has-error');
+          statusEl.textContent = msg;
+          statusEl.className = 'parse-status err';
+          statsEl.textContent = formatBytes(raw);
+          return { ok: false, error: msg };
+        }
+      }
+
+      function renderVerdict(findings) {
+        const c = computeCounts(findings);
+        const total = findings.length;
+
+        el.countBreaking.textContent = String(c.breaking);
+        el.countCaution.textContent = String(c.caution);
+        el.countAdditive.textContent = String(c.additive);
+        el.countMeta.textContent = String(c.meta);
+
+        el.pillAll.textContent = String(total);
+        el.pillBreaking.textContent = String(c.breaking);
+        el.pillCaution.textContent = String(c.caution);
+        el.pillAdditive.textContent = String(c.additive);
+        el.pillMeta.textContent = String(c.meta);
+
+        const denom = Math.max(total, 1);
+        el.segBreaking.style.width = ((c.breaking / denom) * 100).toFixed(2) + '%';
+        el.segCaution.style.width = ((c.caution / denom) * 100).toFixed(2) + '%';
+        el.segAdditive.style.width = ((c.additive / denom) * 100).toFixed(2) + '%';
+        el.segMeta.style.width = ((c.meta / denom) * 100).toFixed(2) + '%';
+
+        el.verdictCard.className = 'verdict-card';
+        el.semverBadge.className = 'semver-badge';
+
+        if (state.baseError || state.candError) {
+          el.verdictCard.classList.add('verdict-major');
+          el.semverBadge.classList.add('semver-major');
+          el.semverBadge.textContent = 'PARSE ERROR';
+          el.verdictTitle.textContent = 'Fix invalid JSON syntax to run diff';
+          el.verdictSub.textContent = state.baseError ? `Baseline: ${state.baseError}` : `Candidate: ${state.candError}`;
+          return;
+        }
+
+        if (c.breaking > 0) {
+          el.verdictCard.classList.add('verdict-major');
+          el.semverBadge.classList.add('semver-major');
+          el.semverBadge.textContent = 'MAJOR • BREAKING';
+          el.verdictTitle.textContent = `${c.breaking} breaking change${c.breaking === 1 ? '' : 's'} detected`;
+          el.verdictSub.textContent = `Under ${state.mode.toUpperCase()} rules, release requires a major version bump or migration plan.`;
+        } else if (c.caution > 0) {
+          el.verdictCard.classList.add('verdict-caution');
+          el.semverBadge.classList.add('semver-caution');
+          el.semverBadge.textContent = 'MINOR • CAUTION';
+          el.verdictTitle.textContent = `No hard breakers, ${c.caution} caution item${c.caution === 1 ? '' : 's'}`;
+          el.verdictSub.textContent = 'Review behavioral nuances (e.g., new enum variants or regex changes) before shipping.';
+        } else if (c.additive > 0) {
+          el.verdictCard.classList.add('verdict-minor');
+          el.semverBadge.classList.add('semver-minor');
+          el.semverBadge.textContent = 'MINOR • SAFE ADDITIVE';
+          el.verdictTitle.textContent = `${c.additive} safe additive change${c.additive === 1 ? '' : 's'}`;
+          el.verdictSub.textContent = `Backwards compatible under ${state.mode.toUpperCase()} compatibility rules.`;
+        } else if (c.meta > 0) {
+          el.verdictCard.classList.add('verdict-none');
+          el.semverBadge.classList.add('semver-patch');
+          el.semverBadge.textContent = 'PATCH • METADATA';
+          el.verdictTitle.textContent = 'Contract unchanged — metadata updates only';
+          el.verdictSub.textContent = `${c.meta} documentation or annotation edit${c.meta === 1 ? '' : 's'} found.`;
+        } else {
+          el.verdictCard.classList.add('verdict-none');
+          el.semverBadge.classList.add('semver-none');
+          el.semverBadge.textContent = 'NO-OP • IDENTICAL';
+          el.verdictTitle.textContent = 'Schemas are contractually identical';
+          el.verdictSub.textContent = 'Zero breaking, caution, additive, or metadata differences detected.';
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderFindings() {
+        if (state.baseError || state.candError) {
+          el.diffList.innerHTML = `<div class="empty-state"><strong>Waiting for valid JSON Schema pair</strong>Check the red status indicator below the editor with a syntax error.</div>`;
+          return;
+        }
+
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.findings.filter((f) => {
+          if (state.filter !== 'all' && f.severity !== state.filter) return false;
+          if (state.hideMeta && state.filter === 'all' && f.severity === 'meta') return false;
+          if (!q) return true;
+          return (
+            f.path.toLowerCase().includes(q) ||
+            f.rule.toLowerCase().includes(q) ||
+            f.summary.toLowerCase().includes(q) ||
+            f.impact.toLowerCase().includes(q)
+          );
+        });
+
+        if (filtered.length === 0) {
+          const msg =
+            state.findings.length === 0
+              ? '<strong>Zero differences found</strong>Both JSON Schemas have identical effective contracts.'
+              : '<strong>No findings match current filter</strong>Try switching to "All" or clearing your search query.';
+          el.diffList.innerHTML = `<div class="empty-state">${msg}</div>`;
+          return;
+        }
+
+        el.diffList.innerHTML = filtered
+          .map((f) => {
+            const hasBefore = f.before !== undefined;
+            const hasAfter = f.after !== undefined;
+            const valHtml =
+              hasBefore || hasAfter
+                ? `<div class="diff-values">
+                    ${hasBefore ? `<div class="val-box val-box-before"><span class="val-tag">Before (v1)</span>${escapeHtml(formatValue(f.before))}</div>` : ''}
+                    ${hasAfter ? `<div class="val-box val-box-after"><span class="val-tag">After (v2)</span>${escapeHtml(formatValue(f.after))}</div>` : ''}
+                  </div>`
+                : '';
+
+            return `
+              <article class="diff-item" data-severity="${f.severity}">
+                <div class="diff-item-top">
+                  <div class="diff-tags">
+                    <span class="sev-chip ${f.severity}">${f.severity}</span>
+                    <span class="rule-code">${escapeHtml(f.rule)}</span>
+                  </div>
+                  <button type="button" class="path-btn" data-copy-path="${escapeHtml(f.path)}" title="Click to copy JSONPath">${escapeHtml(f.path)}</button>
+                </div>
+                <p class="diff-summary">${escapeHtml(f.summary)}</p>
+                <p class="diff-impact">${escapeHtml(f.impact)}</p>
+                ${valHtml}
+              </article>`;
+          })
+          .join('');
+      }
+
+      function runDiff() {
+        const resA = parseEditor(el.baseSchema, el.baseCard, el.baseStatus, el.baseStats);
+        const resB = parseEditor(el.candSchema, el.candCard, el.candStatus, el.candStats);
+        state.baseError = resA.ok ? null : resA.error;
+        state.candError = resB.ok ? null : resB.error;
+
+        if (resA.ok && resB.ok) {
+          state.lastBase = resA.value;
+          state.lastCand = resB.value;
+          state.findings = diffSchemas(resA.value, resB.value, state.mode);
+        } else {
+          state.findings = [];
+        }
+        renderVerdict(state.findings);
+        renderFindings();
+      }
+
+      function buildMarkdownReport() {
+        const c = computeCounts(state.findings);
+        const verdict =
+          c.breaking > 0
+            ? 'MAJOR (Breaking)'
+            : c.caution > 0
+              ? 'MINOR (Caution)'
+              : c.additive > 0
+                ? 'MINOR (Safe Additive)'
+                : c.meta > 0
+                  ? 'PATCH (Metadata Only)'
+                  : 'NO-OP (Identical)';
+
+        const lines = [
+          `# JSON Schema Compatibility Report`,
+          ``,
+          `- **Mode:** \`${state.mode}\``,
+          `- **Verdict:** **${verdict}**`,
+          `- **Counts:** ${c.breaking} breaking | ${c.caution} caution | ${c.additive} additive | ${c.meta} metadata`,
+          ``
+        ];
+
+        if (state.findings.length === 0) {
+          lines.push(`No contract differences detected.`);
+        } else {
+          lines.push(`| Severity | Rule | Path | Summary |`);
+          lines.push(`| --- | --- | --- | --- |`);
+          for (const f of state.findings) {
+            lines.push(`| **${f.severity.toUpperCase()}** | \`${f.rule}\` | \`${f.path}\` | ${f.summary.replace(/\|/g, '\\|')} |`);
+          }
+        }
+        lines.push(``);
+        lines.push(`_Generated locally with Breaking API Diff Lens — zero server upload._`);
+        return lines.join('\n');
+      }
+
+      function copyText(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(text)
+            .then(() => showToast(okMsg))
+            .catch(() => fallbackCopy(text, okMsg));
+        } else {
+          fallbackCopy(text, okMsg);
+        }
+      }
+
+      function fallbackCopy(text, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg);
+        } catch {
+          showToast('Clipboard copy blocked by browser', true);
+        }
+        document.body.removeChild(ta);
+      }
+
+      function loadPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        state.activePreset = name;
+        el.baseSchema.value = JSON.stringify(preset.base, null, 2);
+        el.candSchema.value = JSON.stringify(preset.cand, null, 2);
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === name);
+        });
+        runDiff();
+      }
+
+      function encodeShareState() {
+        const payload = JSON.stringify({
+          m: state.mode,
+          a: el.baseSchema.value,
+          b: el.candSchema.value
+        });
+        const bytes = new TextEncoder().encode(payload);
+        let bin = '';
+        for (const byte of bytes) bin += String.fromCharCode(byte);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function tryRestoreShareState() {
+        const hash = window.location.hash;
+        if (!hash.startsWith('#s=')) return false;
+        try {
+          const b64 = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+          const bin = atob(b64);
+          const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+          const json = new TextDecoder().decode(bytes);
+          const parsed = JSON.parse(json);
+          if (typeof parsed.a === 'string' && typeof parsed.b === 'string') {
+            el.baseSchema.value = parsed.a;
+            el.candSchema.value = parsed.b;
+            if (parsed.m === 'response' || parsed.m === 'request' || parsed.m === 'strict') {
+              state.mode = parsed.m;
+              document.querySelectorAll('.mode-btn').forEach((btn) => {
+                btn.setAttribute('aria-pressed', String(btn.dataset.mode === state.mode));
+              });
+            }
+            return true;
+          }
+        } catch {
+          return false;
+        }
+        return false;
+      }
+
+      // Wire events
+      let debounceTimer = null;
+      function scheduleDiff() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runDiff, 180);
+      }
+
+      el.baseSchema.addEventListener('input', scheduleDiff);
+      el.candSchema.addEventListener('input', scheduleDiff);
+
+      document.getElementById('run-diff-btn').addEventListener('click', () => {
+        runDiff();
+        showToast('Diff analysis refreshed');
+      });
+
+      document.getElementById('swap-btn').addEventListener('click', () => {
+        const tmp = el.baseSchema.value;
+        el.baseSchema.value = el.candSchema.value;
+        el.candSchema.value = tmp;
+        runDiff();
+        showToast('Swapped Baseline v1 and Candidate v2');
+      });
+
+      function formatSingle(textarea, label) {
+        try {
+          const parsed = JSON.parse(textarea.value);
+          textarea.value = JSON.stringify(parsed, null, 2);
+          runDiff();
+          showToast(`Formatted ${label} JSON`);
+        } catch {
+          showToast(`Cannot format invalid ${label} JSON`, true);
+        }
+      }
+
+      document.getElementById('format-base-btn').addEventListener('click', () => formatSingle(el.baseSchema, 'baseline'));
+      document.getElementById('format-cand-btn').addEventListener('click', () => formatSingle(el.candSchema, 'candidate'));
+      document.getElementById('format-both-btn').addEventListener('click', () => {
+        let ok = true;
+        try { el.baseSchema.value = JSON.stringify(JSON.parse(el.baseSchema.value), null, 2); } catch { ok = false; }
+        try { el.candSchema.value = JSON.stringify(JSON.parse(el.candSchema.value), null, 2); } catch { ok = false; }
+        runDiff();
+        showToast(ok ? 'Formatted both schemas' : 'One or both editors contain invalid JSON', !ok);
+      });
+
+      document.getElementById('clear-base-btn').addEventListener('click', () => {
+        el.baseSchema.value = '';
+        runDiff();
+      });
+      document.getElementById('clear-cand-btn').addEventListener('click', () => {
+        el.candSchema.value = '';
+        runDiff();
+      });
+
+      function wireFileUpload(btnId, inputId, textarea, label) {
+        const btn = document.getElementById(btnId);
+        const inp = document.getElementById(inputId);
+        btn.addEventListener('click', () => inp.click());
+        inp.addEventListener('change', () => {
+          const file = inp.files && inp.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            textarea.value = String(reader.result || '');
+            runDiff();
+            showToast(`Loaded ${file.name} into ${label}`);
+          };
+          reader.readAsText(file);
+          inp.value = '';
+        });
+      }
+
+      wireFileUpload('upload-base-btn', 'upload-base-file', el.baseSchema, 'Baseline');
+      wireFileUpload('upload-cand-btn', 'upload-cand-file', el.candSchema, 'Candidate');
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = /** @type {CompareMode} */ (btn.dataset.mode);
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          runDiff();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          loadPreset(btn.dataset.preset);
+          showToast(`Loaded preset: ${btn.textContent}`);
+        });
+      });
+
+      document.querySelectorAll('.filter-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          state.filter = pill.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach((p) => {
+            p.setAttribute('aria-pressed', String(p === pill));
+          });
+          renderFindings();
+        });
+      });
+
+      el.searchInput.addEventListener('input', () => {
+        state.search = el.searchInput.value;
+        renderFindings();
+      });
+
+      el.hideMetaToggle.addEventListener('change', () => {
+        state.hideMeta = el.hideMetaToggle.checked;
+        renderFindings();
+      });
+
+      el.diffList.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-copy-path]');
+        if (!target) return;
+        const path = target.getAttribute('data-copy-path');
+        copyText(path, `Copied ${path}`);
+      });
+
+      document.getElementById('copy-md-btn').addEventListener('click', () => {
+        copyText(buildMarkdownReport(), 'Copied Markdown report');
+      });
+
+      document.getElementById('copy-json-btn').addEventListener('click', () => {
+        const payload = {
+          mode: state.mode,
+          counts: computeCounts(state.findings),
+          findings: state.findings
+        };
+        copyText(JSON.stringify(payload, null, 2), 'Copied JSON diff report');
+      });
+
+      document.getElementById('download-md-btn').addEventListener('click', () => {
+        const blob = new Blob([buildMarkdownReport()], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `schema-diff-${state.mode}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported Markdown report');
+      });
+
+      document.getElementById('share-btn').addEventListener('click', () => {
+        const encoded = encodeShareState();
+        if (encoded.length > 24000) {
+          showToast('Schema pair too large for URL hash — use Export .md instead', true);
+          return;
+        }
+        const shareUrl = `${window.location.origin}${window.location.pathname}#s=${encoded}`;
+        window.history.replaceState(null, '', `#s=${encoded}`);
+        copyText(shareUrl, 'Copied shareable hash link (local only)');
+      });
+
+      document.getElementById('copy-sol-btn').addEventListener('click', () => {
+        copyText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK', 'Copied Solana tip address');
+      });
+
+      // Boot
+      if (tryRestoreShareState()) {
+        runDiff();
+      } else {
+        loadPreset('payments');
+      }
+    })();
+  </script>
+</body>
+</html>
